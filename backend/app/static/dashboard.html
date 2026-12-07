@@ -33,6 +33,7 @@
   <button id="navConversations"><span class="ico">☏</span>مکالمات</button>
   <button id="navEmployees"><span class="ico">♧</span>کارمندان</button>
   <button id="navTelephony"><span class="ico">☎</span>تلفن و تماس‌ها</button>
+  <button id="navAiCenter" hidden><span class="ico">◈</span>مرکز مدیریت هوش مصنوعی</button>
  </nav></div>
  <div><div class="nav-label">مدیریت</div><nav class="nav"><button id="navReports"><span class="ico">▥</span>گزارش‌های فروش</button><button id="navSettings"><span class="ico">⚙</span>تنظیمات</button></nav></div>
  <div class="side-bottom"><b>✦ دستیار هوشمند فروش</b><p>داده‌های فروش، مشتریان و سفارش‌ها را در یک نمای یکپارچه دنبال کنید.</p></div>
@@ -40,7 +41,7 @@
 <main class="main">
  <header class="topbar"><div><div class="eyebrow">میزکار مدیریت / نمای کلی</div><h1 class="heading">داشبورد مدیریتی</h1></div>
  <div class="top-actions"><button class="refresh" id="refresh">↻ &nbsp;به‌روزرسانی</button><div class="profile"><div class="avatar" id="avatar">م</div><div class="profile-text"><b id="employeeName">کاربر</b><small id="employeeRole">در حال بررسی نشست…</small></div><button class="icon-btn" id="logout" title="خروج">↪</button></div></div></header>
- <div id="overviewView">
+ <div id="overviewView"><section id="aiOverviewCard" hidden style="margin:0 0 14px;padding:16px;background:#fff;border:1px solid #dce5ec;border-radius:14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>تماس‌های هوشمند امروز</b><a href="/ai-center" style="color:#137c73">مشاهده گزارش کامل</a></div><div id="aiOverviewValues" style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;color:#263850">در حال دریافت...</div></section>
  <section class="welcome"><div><h2 id="welcomeTitle">به فروش‌یار خوش آمدید</h2><p>نمایی روشن از عملکرد فروش و فعالیت‌های کسب‌وکار شما</p></div><div class="welcome-tag">● &nbsp;پنل مدیریتی هوشمند</div></section>
  <div class="section-head"><h3>شاخص‌های کلیدی کسب‌وکار</h3><span class="muted" id="updatedAt">در انتظار دریافت اطلاعات</span></div>
  <section class="kpis">
@@ -753,4 +754,4 @@ $('customerForm').addEventListener('submit',async e=>{
 
 (async()=>{if(await loadMe())await loadDashboard()})();
 </script>
-</body></html>
+<script>(function(){const b=document.getElementById('navAiCenter'),c=document.getElementById('aiOverviewCard'),v=document.getElementById('aiOverviewValues');b.addEventListener('click',()=>location.href='/ai-center');async function load(){try{const r=await fetch('/api/v1/ai-analytics/summary?period=today',{credentials:'same-origin',cache:'no-store'});if(!r.ok){b.hidden=true;c.hidden=true;return}const d=await r.json(),n=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2});b.hidden=false;c.hidden=false;v.replaceChildren();for(const [k,x] of [['تماس',d.counts.calls],['دارای پاسخ',d.counts.answered],['میانگین پردازش (ثانیه)',d.turns.response_seconds],['توکن',d.turns.tokens]]){const a=document.createElement('span');a.textContent=k+': '+(x==null?'—':n.format(x));v.append(a)}}catch(e){b.hidden=true;c.hidden=true}}load();document.getElementById('navOverview').addEventListener('click',load);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setInterval(()=>{if(!document.hidden)load()},60000);})();</script></body></html>

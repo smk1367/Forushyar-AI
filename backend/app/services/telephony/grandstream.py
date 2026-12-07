@@ -202,6 +202,25 @@ def normalize_recording_references(value: Any) -> list[dict[str, str]]:
     result: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
     for raw in candidates:
+        # UCM_MONTHLY_RECORDINGS_V1: @ separates monthly WAV references.
+        # Permit only one YYYY-MM subdirectory and a safe WAV basename.
+        if ".." in raw or any(c in raw for c in ("\x00", "\r", "\n")):
+            continue
+        monthly = []
+        for part in raw.split("@"):
+            match = re.fullmatch(
+                r"(?:monitor/)?([0-9]{4}-(?:0[1-9]|1[0-2])/[A-Za-z0-9_.-]+\.wav)",
+                part.strip(), re.IGNORECASE,
+            )
+            if match:
+                monthly.append(match.group(1))
+        if monthly:
+            for filename in monthly:
+                key = ("monitor", filename)
+                if key not in seen:
+                    seen.add(key)
+                    result.append({"filedir": "monitor", "filename": filename})
+            continue
         directory = "monitor"
         filename = raw
         if "filedir=" in raw and "filename=" in raw:
@@ -292,6 +311,15 @@ def normalize_cdr(item: dict[str, Any]) -> dict[str, Any]:
             return 0
 
     recording_values = [segment["recordfiles"] for segment in segments if segment.get("recordfiles") not in (None, "")]
+    recording_aliases = {"recordfile", "recordfiles", "recordingfile", "recordingfiles", "record_file", "record_files", "recording_file", "recording_files"}
+    for segment in segments:
+        for key, value in segment.items():
+            if key == "recordfiles" or key.lower() not in recording_aliases:
+                continue
+            if isinstance(value, (str, list, dict)):
+                for ref in normalize_recording_references(value):
+                    if ref["filename"].lower().endswith((".wav", ".mp3", ".ogg", ".flac", ".m4a", ".gsm")):
+                        recording_values.append(ref)
     return {
         "ucm_unique_id": unique_id[:255],
         "source_number": source[:80],
@@ -564,9 +592,23 @@ class GrandstreamTelephonyRuntime:
         if len(response.content) > 50 * 1024 * 1024:
             raise RuntimeError("Recording exceeds the 50 MiB download limit")
         media_type = response.headers.get("content-type", "application/octet-stream").split(";", 1)[0]
-        if media_type in {"application/octet-stream", "binary/octet-stream"} and filename.lower().endswith(".wav"):
+        # Do not serve HTML/JSON error pages from PBX as same-origin recordings.
+        raw = response.content
+        if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE":
             media_type = "audio/wav"
-        return response.content, media_type
+        elif raw[:3] == b"ID3" or (filename.lower().endswith(".mp3") and len(raw)>2 and raw[0]==255 and raw[1]&224==224):
+            media_type = "audio/mpeg"
+        elif raw[:4] == b"OggS":
+            media_type = "audio/ogg"
+        elif raw[:4] == b"fLaC":
+            media_type = "audio/flac"
+        elif raw[4:8] == b"ftyp" and filename.lower().endswith(".m4a"):
+            media_type = "audio/mp4"
+        elif media_type in {"audio/gsm", "audio/basic", "audio/x-gsm"} and raw and not raw.lstrip().startswith((b"<", b"{", b"[")):
+            pass
+        else:
+            raise RuntimeError("PBX did not return recognizable audio")
+        return raw, media_type
 
     async def _sync_loop(self) -> None:
         await asyncio.sleep(2)

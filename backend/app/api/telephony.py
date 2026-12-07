@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import current_employee
@@ -50,7 +50,29 @@ def _runtime(request: Request) -> GrandstreamTelephonyRuntime:
     return runtime
 
 
-def _call_json(call: TelephonyCall) -> dict:
+# ACCESS_V1: server-side authorization, no user-supplied extension override.
+def _own_extension(employee):
+    ext=employee.phone_extension or ''
+    if not re.fullmatch(r'[0-9]{2,8}',ext):
+        raise HTTPException(403,'داخلی معتبر برای حساب شما ثبت نشده است')
+    return ext
+
+def _own_filter(employee):
+    ext=_own_extension(employee)
+    return or_(TelephonyCall.extension==ext,
+               and_(TelephonyCall.direction=='internal',or_(TelephonyCall.source_number==ext,TelephonyCall.destination_number==ext)))
+
+def _can_read(employee,call):
+    if employee.role=='ADMIN': return True
+    ext=_own_extension(employee)
+    return call.extension==ext or (call.direction=='internal' and ext in (call.source_number,call.destination_number))
+
+def _visible_live(employee,calls):
+    if employee.role=='ADMIN': return calls
+    ext=_own_extension(employee)
+    return [c for c in calls if c.get('extension')==ext]
+
+def _call_json(call: TelephonyCall, employee: Employee) -> dict:
     return {
         "id": str(call.id),
         "ucm_unique_id": call.ucm_unique_id,
@@ -68,7 +90,7 @@ def _call_json(call: TelephonyCall) -> dict:
         "end_time": call.end_time,
         "duration_seconds": call.duration_seconds,
         "billsec_seconds": call.billsec_seconds,
-        "recordings": call.recordings or [],
+        "recordings": (call.recordings or []) if employee.role=="ADMIN" else [],
         "outcome": call.outcome,
         "call_notes": call.call_notes,
         "created_at": call.created_at,
@@ -109,19 +131,24 @@ async def _authenticate_cdr_webhook(
 
 @router.get("/status")
 async def telephony_status(request: Request, employee: Employee = Depends(current_employee)):
-    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT"})
-    return _runtime(request).status()
+    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT", "WAREHOUSE"})
+    runtime=_runtime(request)
+    data=dict(runtime.status())
+    if employee.role!='ADMIN':
+        data['live_calls']=len(_visible_live(employee,runtime.live_calls()))
+        data['recording_configured']=False
+        data['last_sync_at']=None
+        data['last_sync_error']=None
+    data['can_recordings']=employee.role=='ADMIN'
+    return data
 
 
 @router.get("/live")
 async def live_calls(request: Request, employee: Employee = Depends(current_employee)):
-    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT"})
+    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT", "WAREHOUSE"})
     runtime = _runtime(request)
     calls = runtime.live_calls()
-    if employee.role == "SALES":
-        if not employee.phone_extension:
-            raise HTTPException(status_code=403, detail="داخلی تلفنی برای حساب شما تعریف نشده است")
-        calls = [call for call in calls if call.get("extension") == employee.phone_extension]
+    calls = _visible_live(employee,calls)
     return {"items": calls, "updated_at": runtime.status()["live_updated_at"]}
 
 
@@ -137,7 +164,7 @@ async def list_calls(
     employee: Employee = Depends(current_employee),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT"})
+    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT", "WAREHOUSE"})
     statement = select(TelephonyCall).order_by(
         TelephonyCall.start_time.desc(), TelephonyCall.id.desc()
     ).limit(limit).offset(offset)
@@ -161,12 +188,10 @@ async def list_calls(
             | TelephonyCall.destination_number.ilike(pattern)
             | TelephonyCall.caller_name.ilike(pattern)
         )
-    if employee.role == "SALES":
-        if not employee.phone_extension:
-            raise HTTPException(status_code=403, detail="داخلی تلفنی برای حساب شما تعریف نشده است")
-        statement = statement.where(TelephonyCall.extension == employee.phone_extension)
+    if employee.role != "ADMIN":
+        statement=statement.where(_own_filter(employee))
     calls = list((await session.scalars(statement)).all())
-    return {"items": [_call_json(call) for call in calls], "limit": limit, "offset": offset}
+    return {"items": [_call_json(call, employee) for call in calls], "limit": limit, "offset": offset}
 
 
 @router.get("/calls/{call_id}")
@@ -175,11 +200,11 @@ async def get_call(
     employee: Employee = Depends(current_employee),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT"})
+    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT", "WAREHOUSE"})
     call = await session.get(TelephonyCall, call_id)
-    if call is None or (employee.role == "SALES" and call.extension != employee.phone_extension):
+    if call is None or not _can_read(employee,call):
         raise HTTPException(status_code=404, detail="تماس پیدا نشد")
-    return _call_json(call)
+    return _call_json(call, employee)
 
 
 @router.get("/customers/{customer_id}/calls")
@@ -190,7 +215,7 @@ async def customer_calls(
     employee: Employee = Depends(current_employee),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT"})
+    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT", "WAREHOUSE"})
     statement = (
         select(TelephonyCall)
         .where(TelephonyCall.customer_id == customer_id)
@@ -198,12 +223,10 @@ async def customer_calls(
         .limit(limit)
         .offset(offset)
     )
-    if employee.role == "SALES":
-        if not employee.phone_extension:
-            raise HTTPException(status_code=403, detail="داخلی تلفنی برای حساب شما تعریف نشده است")
-        statement = statement.where(TelephonyCall.extension == employee.phone_extension)
+    if employee.role != "ADMIN":
+        statement=statement.where(_own_filter(employee))
     calls = list((await session.scalars(statement)).all())
-    return {"items": [_call_json(call) for call in calls], "limit": limit, "offset": offset}
+    return {"items": [_call_json(call, employee) for call in calls], "limit": limit, "offset": offset}
 
 
 @router.post("/sync", dependencies=[Depends(require_csrf)])
@@ -211,7 +234,7 @@ async def manual_sync(
     request: Request,
     employee: Employee = Depends(current_employee),
 ):
-    _require_role(employee, {"ADMIN", "MANAGER"})
+    _require_role(employee, {"ADMIN"})
     try:
         return await _runtime(request).sync_once()
     except Exception as exc:
@@ -256,7 +279,7 @@ async def update_call_outcome(
 ):
     _require_role(employee, {"ADMIN", "MANAGER", "SALES"})
     call = await session.get(TelephonyCall, call_id, with_for_update=True)
-    if call is None or (employee.role == "SALES" and call.extension != employee.phone_extension):
+    if call is None or not _can_read(employee,call):
         raise HTTPException(status_code=404, detail="تماس پیدا نشد")
     call.outcome = payload.outcome.strip()
     call.call_notes = payload.notes.strip()
@@ -272,9 +295,9 @@ async def call_recording(
     employee: Employee = Depends(current_employee),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_role(employee, {"ADMIN", "MANAGER", "SALES", "SUPPORT"})
+    _require_role(employee, {"ADMIN"})
     call = await session.get(TelephonyCall, call_id)
-    if call is None or (employee.role == "SALES" and call.extension != employee.phone_extension):
+    if call is None or not _can_read(employee,call):
         raise HTTPException(status_code=404, detail="تماس پیدا نشد")
     references = normalize_recording_references(call.recordings or [])
     if recording_index < 0 or recording_index >= len(references):

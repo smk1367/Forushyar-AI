@@ -112,3 +112,16 @@ app.include_router(sales_router)
 app.include_router(product_entry_api_router)
 app.include_router(product_import_api_router)
 app.include_router(product_entry_web_router)
+
+
+from app.api.cloud_phone import router as cloud_phone_router
+app.include_router(cloud_phone_router)
+from fastapi.responses import RedirectResponse
+
+@app.get("/", include_in_schema=False)
+async def cloud_home():
+    return RedirectResponse(url="/dashboard")
+
+
+from app.api.ai_analytics import router as ai_analytics_router
+app.include_router(ai_analytics_router)

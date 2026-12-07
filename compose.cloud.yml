@@ -1,0 +1,91 @@
+name: forushyar-cloud-7000
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    security_opt: [no-new-privileges:true]
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes', --save, '60', '1000']
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    security_opt: [no-new-privileges:true]
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      LLM_BASE_URL: https://api.groq.com/openai/v1
+      LLM_MODEL: openai/gpt-oss-20b
+      LLM_API_KEY: ${GROQ_API_KEY:?}
+      LLM_TIMEOUT_SECONDS: '45'
+      LLM_MAX_TOKENS: '250'
+      SPEECH_BASE_URL: http://speech:8001
+      APP_VERSION: '0.8.0-cloud-test'
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      speech: {condition: service_healthy}
+    ports:
+      - '${WEB_BIND_IP:-127.0.0.1}:7000:8000'
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    init: true
+    read_only: true
+    tmpfs: ['/tmp:size=64m,mode=1777']
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  speech:
+    build:
+      context: ./cloud-speech
+      args:
+        VOICE_BASE: ${VOICE_BASE:?}
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:?}
+      TTS_PROVIDER: edge
+      EDGE_RATE: ${EDGE_RATE:-+0%}
+      LLM_PROVIDER: groq
+      LOG_TRANSCRIPTS: '0'
+      OPENROUTER_FALLBACK: '0'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    volumes:
+      - ./cloud-phone/data:/data:ro
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    init: true
+    read_only: true
+    tmpfs: ['/tmp:size=64m,mode=1777']
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    cpus: 1.0
+volumes:
+  postgres_data:
+  redis_data:

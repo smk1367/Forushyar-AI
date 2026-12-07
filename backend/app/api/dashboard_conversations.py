@@ -47,6 +47,8 @@ def _require_reader(employee: Employee) -> None:
 
 def _require_conversation_access(employee: Employee, conversation: Conversation) -> None:
     _require_reader(employee)
+    if employee.role!='ADMIN' and conversation.subject=='تماس تلفنی دستیار هوشمند' and employee.phone_extension!='300':
+        raise HTTPException(403,'دسترسی به مکالمه داخلی دیگر مجاز نیست')
     if employee.role == "SALES" and conversation.assigned_employee_id != employee.id:
         raise HTTPException(status_code=403, detail="این مکالمه به حساب کاربری شما تخصیص داده نشده است")
 
@@ -86,6 +88,8 @@ async def list_dashboard_conversations(
     )
     if employee.role == "SALES":
         stmt = stmt.where(Conversation.assigned_employee_id == employee.id)
+    if employee.role!='ADMIN' and employee.phone_extension!='300':
+        stmt=stmt.where(or_(Conversation.subject.is_(None),Conversation.subject!='تماس تلفنی دستیار هوشمند'))
     if conversation_status:
         stmt = stmt.where(Conversation.status == conversation_status)
     if channel:
@@ -183,6 +187,7 @@ async def assign_dashboard_conversation(
     conversation = await session.scalar(select(Conversation).where(Conversation.id == conversation_id).with_for_update())
     if conversation is None:
         raise HTTPException(status_code=404, detail="مکالمه یافت نشد")
+    _require_conversation_access(employee, conversation)
     if conversation.status == "CLOSED":
         raise HTTPException(status_code=409, detail="مکالمه بسته‌شده قابل تخصیص نیست")
     if employee.role == "SUPPORT" and payload.employee_id != employee.id:
