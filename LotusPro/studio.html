@@ -1,0 +1,148 @@
+<style>
+#ls{background:#fff;color:#19394a;border:1px solid #d4e0e5;border-radius:18px;overflow:hidden;margin:18px 0;font:14px/1.95 Tahoma,Arial;box-shadow:0 5px 24px #1736410b}
+#ls *{box-sizing:border-box}#ls [hidden]{display:none!important}#ls header,#ls footer,#ls .flex{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;position:static}
+#ls header{background:#103749;color:#fff;padding:20px 24px}#ls h2{font-size:20px;margin:0;color:inherit}#ls h3{margin:0 0 10px;color:#103749;font-size:17px}#ls small{font-size:12px;color:#546e7d}#ls header small{color:#bde7da}
+#ls nav{display:flex;gap:4px;overflow:auto;padding:10px;background:#f0f6f7;position:static}
+#ls button{font:inherit;background:#fff;color:#18596a;border:1px solid #c5d9da;border-radius:9px;padding:6px 13px;cursor:pointer;white-space:nowrap}
+#ls button[aria-pressed=true],#ls .primary{background:#096861;color:white;border-color:#096861}
+#ls button:disabled{opacity:.45;cursor:default}#ls article{padding:20px 24px;min-height:245px}#ls footer{padding:14px 24px;border-top:1px solid #dae5e5;background:#f8fbfc}
+#ls textarea,#ls select,#ls input{width:100%;border:1px solid #bed0d6;background:#fff;color:#123747;border-radius:9px;padding:9px;font:inherit;margin:6px 0}
+#ls textarea{resize:vertical;line-height:2.1}#ls .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+#ls .note,#ls .box{padding:12px 16px;border-radius:10px;background:#eff6f6;margin:10px 0;overflow-wrap:anywhere}
+#ls .warn{background:#fff3d9;color:#805015}#ls .box{background:white;border:1px solid #d6e3e7}
+#ls pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:inherit;max-height:370px;overflow:auto;background:#f6fafa;padding:10px}
+#ls summary{cursor:pointer;font-weight:bold}#ls table{width:100%;border-collapse:collapse;font:inherit;white-space:nowrap}#ls th,#ls td{padding:7px 12px;border-bottom:1px solid #dce8e8;text-align:right;color:inherit}#ls th{background:#edf5f6}#ls .sc{overflow:auto}
+#ls .badge{padding:4px 10px;border:1px solid #639494;border-radius:12px;font-size:12px}
+@media(max-width:600px){#ls article,#ls footer,#ls header{padding:14px}}
+</style>
+<section id="ls" dir="rtl" hidden>
+<header><div><small>رابیتس لوتوس · داخلی ۳۰۰</small><h2>مدیریت مکالمه و کیفیت تماس</h2></div><span id="lsRev" class="badge"></span></header>
+<nav aria-label="بخش‌های مدیریت تماس"></nav>
+<article><h3>دانش فروش‌یار</h3>
+<div class="flex"><small>ویرایش بخش دانش برای تماس بعدی اعمال می‌شود. فایل اصلی تغییر نمی‌کند.</small><button id="lsReset">استفاده از دانش اصلی</button></div>
+<label>دانش اختصاصی شرکت<textarea id="lsKnowledge" rows="10" maxlength="30000" placeholder="خالی یعنی استفاده از دانش اصلی"></textarea></label>
+<details><summary>دستور GPT در آخرین بارگذاری تلفن، بدون تاریخچه مشتری</summary><pre id="lsEffective"></pre></details>
+<details><summary>فایل کامل راهنمای سرور</summary><pre id="lsRaw"></pre></details></article>
+<article><h3>قیمت‌های خوانده‌شده از سرور</h3><small id="lsStamp"></small><div id="lsMiss" class="note warn"></div><div id="lsPrice"></div>
+<details><summary>متن اصلی فهرست قیمت</summary><pre id="lsList"></pre></details><small>مرجع تغییر قیمت همان فایل قیمت فروش‌یار است. نمایش ردیف به معنی تأیید موجودی نیست.</small></article>
+<article><h3>شخصیت دستیار</h3><label>لحن پاسخ‌های مدل زبانی<select id="lsTone"><option value="default">طبق متن اصلی</option><option value="formal">رسمی</option><option value="warm">صمیمی</option><option value="sales">فروشنده حرفه‌ای</option><option value="brief">کوتاه‌گو</option></select></label><div class="note">انتخاب لحن، پاسخ‌های ثابت قیمت و صدای گوینده را تغییر نمی‌دهد.</div></article>
+<article><h3>فرهنگ لغات بازار</h3>هر خط یک اصلاح پس از تبدیل صوت به متن، پیش از پردازش سفارش. فقط واژه‌های فارسی و فاصله مجازند. از جایگزینی عدد و وزن خودداری کنید.
+<textarea id="lsGlossary" rows="7" aria-label="اصلاح واژه‌ها" placeholder="راویز=رابیتس&#10;کلیو=کیلو&#10;فیلارگ=فیلارک"></textarea>
+<label>آزمایش محلی<input id="lsSample" placeholder="یک کلیو و صد راویز"></label><div class="note" id="lsResult"></div></article>
+<article><h3>مدیریت سکوت</h3><div class="cols"><label>آستانه بلندی صدا (RMS)<input id="lsRms" type="number" min="0" max="3000"></label><label>سکوت پایان صحبت، میلی‌ثانیه<input id="lsEnd" type="number" min="0" max="2000" step="20"></label></div>
+<div class="note" id="lsVad"></div>صفر یعنی تنظیم قبلی. افزایش آستانه می‌تواند صدای آرام را حذف کند. پس از هر تغییر با یک تماس آزمایشی بررسی کنید.</article>
+<article><h3>جمله‌های انتظار</h3><div class="note" id="lsWait"></div>
+<label>آستانه انتظار برای پاسخ، میلی‌ثانیه<input id="lsDelay" type="number" min="500" max="5000"></label>
+<label>حداکثر ۶ جمله، هر خط تا ۵۵ نویسه. خالی یعنی خاموش.
+<textarea id="lsPhrases" rows="5" placeholder="چشم، بذارین بررسی کنم.&#10;یه لحظه لطف می‌کنین؟"></textarea></label>
+<small>حداکثر یک بار در تماس، هنگام پردازش پاسخ. تولید صدا از مسیر فعلی ممکن است هزینه داشته باشد و پخش جمله می‌تواند شروع جواب را عقب بیندازد.</small></article>
+<article><div class="flex"><h3>آخرین رویدادهای تلفن</h3><small id="lsTick"></small></div><div id="lsLive"></div></article>
+<article><h3>گزارش مکالمه</h3><div class="note warn">فقط برای تماس آزمایشی با رضایت طرفین. ثبت متن برای ۱۵ دقیقه روی سرور فعال می‌شود. سابقه قبلی بازیابی نمی‌شود.</div>
+<div class="flex"><button id="lsOn">فعال‌سازی ۱۵ دقیقه‌ای</button><button id="lsOff">توقف و پنهان‌سازی</button><b id="lsPrivacy"></b></div>
+<select id="lsChoose" aria-label="انتخاب تماس"></select><div id="lsReport"></div></article>
+<article><h3>مصرف هر تماس</h3>تعرفه دلاری حساب را وارد کنید. فیلد خالی یعنی نامعلوم. محاسبه بر اساس نرخ ذخیره‌شده در شروع هر تماس است.
+<details open><summary>تعرفه‌های تخمینی</summary><div class="cols" id="lsRates"></div></details>
+<div class="note">هزینه تخمینی درخواست‌های موفق ثبت‌شده است. حداقل صورتحساب، گرد کردن، اعتبار رایگان و خطاهای قابل‌صورتحساب لحاظ نمی‌شوند. Edge محاسبه نمی‌شود. ثانیه‌های فایل جایگزین مدت گزارش‌نشده می‌شوند.</div><div id="lsMoney"></div></article>
+<footer><div aria-live="polite" id="lsMsg"></div><div class="flex"><button id="lsReload">بازخوانی</button><button class="primary" id="lsSave">ذخیره برای تماس بعدی</button></div></footer>
+</section>
+<script>
+(()=>{
+const root=document.querySelector('#ls'),q=id=>root.querySelector('#ls'+id),txt=(k,v)=>q(k).textContent=v,fa=n=>Number(n).toLocaleString('fa-IR'),dt=t=>new Date(t*1000).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'}),el=(tag,t)=>{let o=document.createElement(tag);o.textContent=t;return o}
+let cfg,index=0,calls=[],dirty=false
+const rates={oi:'OpenAI ورودی / میلیون توکن',oc:'ورودی کش OpenAI / میلیون',oo:'OpenAI خروجی / میلیون',gi:'Groq ورودی / میلیون',go:'Groq خروجی / میلیون',os:'OpenAI گفتار / دقیقه',gs:'Groq گفتار / دقیقه',ot:'صدای OpenAI / هزار نویسه (معادل)'}
+for(let [k,v] of Object.entries(rates)){let a=el('label',v),b=el('input','');Object.assign(b,{id:'ls'+k,type:'number',min:0,step:'any',max:100000,placeholder:'تعیین نشده'});a.append(b);q('Rates').append(a)}
+function table(id,heads,rows){
+ const box=el('div',''),tbl=el('table','');box.className='sc'
+ for(let [i,row] of [heads,...rows].entries()){let tr=el('tr','');for(let x of row)tr.append(el(i?'td':'th',x));tbl.append(tr)}
+ box.append(tbl);q(id).replaceChildren(box)
+}
+const msg=m=>txt('Msg',m),names={openai:'OpenAI',groq:'Groq',edge:'Edge'}
+async function api(p,d){
+ let o={cache:'no-store'}
+ if(d)o={method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':decodeURIComponent(document.cookie.split('; ').find(x=>x.startsWith('forushyar_csrf='))?.split('=')[1]||'')},body:JSON.stringify(d)}
+ let r=await fetch('/api/v1/phone-engines/pro/'+p,o)
+ if(!r.ok){let a=await r.json().catch(()=>({}));throw Error(typeof a.detail==='string'?a.detail:'خطا در دسترسی یا مقادیر ورودی '+r.status)}
+ return r.json()
+}
+const keys=['tone','glossary','rms','end','delay','phrases'],field=k=>q(k[0].toUpperCase()+k.slice(1))
+function preview(){
+ let s=q('Sample').value
+ for(let l of q('Glossary').value.split('\n')){let [a,b]=l.split('=').map(v=>v.trim());if(a&&b&&/^[آ-ی‌ ءئؤ]+$/.test(a))s=s.replace(new RegExp('(?<![\\p{L}\\d_])'+a+'(?![\\p{L}\\d_])','gu'),()=>b)}
+ txt('Result',s||'نمونه‌ای بنویسید.')
+}
+async function load(){
+ let {config:c,source:s}=await api('info');cfg=c;root.hidden=false
+ txt('Rev','تنظیمات '+fa(c.rev)+'  •  بارگذاری تلفن '+fa(s.rev||0))
+ for(let k of keys)field(k).value=c[k]
+ for(let k in rates)q(k).value=c.rates[k]??''
+ q('Knowledge').value=c.knowledge||s.base||'';q('Knowledge').dataset.base=s.base||''
+ txt('Effective',s.effective||'در انتظار راه‌اندازی تلفن');txt('Raw',s.raw||'');txt('List',s.price||'')
+ let rows=s.rows||[],missing=[1020,1100,1150,1180].filter(w=>!rows.some(r=>r[0]===13&&r[1]===w))
+ txt('Stamp',s.stamp?'آخرین خواندن در شروع سرویس یا تماس • '+dt(s.stamp):'اطلاعات هنوز نرسیده')
+ txt('Miss',!rows.length?'هیچ ردیف معتبری خوانده نشد. قالب و ردیف‌های تکراری را بررسی کنید.':missing.length?'بدون قیمت ۱۳ ستون برای وزن‌های '+missing.map(fa).join('، ')+' گرم':'هر چهار وزن پرتقاضا قیمت دارند.')
+ table('Price',['محصول','وزن / واحد','تومان'],[...rows.map(([c,w,p])=>[fa(c)+' ستون',fa(w)+' گرم',fa(p)]),...(s.wire?[['فیلارک','سیم',fa(s.wire)]]:[])])
+ q('End').disabled=!s.vad;txt('Vad','آستانه فعال '+fa(s.rms||0)+' • '+(s.vad?'پایان گفتار از ۳۰۰ تا ۲۰۰۰ میلی‌ثانیه':'شمارنده سکوت این نسخه شناسایی نشد. فقط آستانه صدا قابل تنظیم است.'))
+ q('Delay').disabled=q('Phrases').disabled=!s.wait;txt('Wait',s.wait?'هنگام انتظار برای موتور پاسخ فعال می‌شود.':'این نسخه مسیر پخش سازگار ندارد. پخش غیرفعال است.')
+ preview();dirty=false;msg('آماده • تغییرات این بخش مستقل از انتخاب موتور است.')
+}
+root.oninput=e=>{if(e.target===q('Sample')||e.target===q('Glossary'))preview();if(![q('Sample'),q('Choose')].includes(e.target)){dirty=true;msg('تغییرات ذخیره نشده')}}
+q('Reset').onclick=()=>{q('Knowledge').value='';dirty=true;msg('برای بازگشت به دانش فایل اصلی، ذخیره کنید.')}
+q('Save').onclick=async()=>{
+ try{
+ let body={rev:cfg.rev,knowledge:q('Knowledge').value===q('Knowledge').dataset.base?'':q('Knowledge').value,rates:{}}
+ for(let k of keys){let a=field(k);body[k]=a.type==='number'?+a.value:a.value}
+ for(let k in rates)if(q(k).value!=='')body.rates[k]=+q(k).value
+ if([...root.querySelectorAll('input')].some(a=>!a.reportValidity()))return
+ q('Save').disabled=true;await api('config',body);await load();msg('ذخیره شد. در تماس بعدی اعمال می‌شود.')
+ }catch(e){msg(e.message)}finally{q('Save').disabled=false}
+}
+q('Reload').onclick=()=>{if(!dirty||confirm('تغییرهای ذخیره نشده کنار گذاشته شوند؟'))load().catch(e=>msg(e.message))}
+function amounts(c){
+ let a={openai:[0,0,0,0,0],groq:[0,0,0,0,0]},r=c.rates||{}
+ for(let e of c.events.filter(e=>e.kind==='request')){
+ let v=a[e.engine],k=e.engine==='openai'?'o':'g'
+ function add(n,code,div){if(n==null){v[4]++;return}if(n&&r[code]==null)v[4]++;else v[3]+=n*(r[code]||0)/div}
+ if(e.stage==='chat'){let cached=k==='o'?(e.cached||0):0;add(e.inp==null?null:e.inp-cached,k+'i',1e6);add(e.out,k+'o',1e6);add(cached,'oc',1e6);v[0]+=(e.inp||0)+(e.out||0)}
+ if(e.stage==='stt'){v[1]+=e.seconds||0;add(e.seconds,k+'s',60)}
+ if(e.stage==='tts'){v[2]+=e.chars||0;add(e.chars,'ot',1000)}
+ }
+ return Object.entries(a).map(([k,v])=>[dt(c.start),names[k],...v.slice(0,3).map(fa),v[4]?'ناقص':v[3].toFixed(6)])
+}
+const types={start:'شروع',end:'پایان',kg:'وزن',STT:'گفتار به متن',LLM:'مدل',ANSWER:'پاسخ',packet:'اولین بسته',gpt:'پاسخ GPT',wait:'جمله انتظار',edge:'مسیر Edge',failure:'خطا',request:'درخواست',error:'خطای تماس'}
+function render(c,id){
+ if(!c){txt(id,'هنوز تماسی با نسخه جدید ثبت نشده است.');return}
+ const p=c.profile
+ table(id,['نوبت','مرحله','مسیر / نتیجه','میلی‌ثانیه','متن مجاز'],c.events.slice().reverse().map(e=>[fa(e.turn),types[e.kind]||e.kind,
+ e.kind==='kg'?fa(e.weight)+' گرم • '+(e.verified?'تأیید':'بدون قیمت')+(e.qty?' • '+fa(e.qty)+' برگ':''):e.kind==='packet'&&e.total!=null?'از شروع تشخیص '+fa(e.total):e.kind==='STT'&&e.empty?'متن خالی':e.route==='local/clarify'?'محلی / رفع ابهام':e.route==='cloud'?'ابری':e.engine?names[e.engine]+' · '+e.stage+' '+(e.status||''):e.model||'—',e.ms==null?'—':fa(e.ms),c.texts?.[String(e.t)]||'—']))
+ let b=el('div',dt(c.start)+' · '+(c.done?'پایان یافته':'پایان ثبت نشده')+' • تنظیم '+fa(c.rev)+' • دانش '+fa(c.studio)+' • انتخاب تماس از شنیدن تا پخش  '+[p.stt,p.chat,p.tts].map(k=>names[k]).join(' / '));b.className='note';q(id).prepend(b)
+}
+let seq=0
+async function refresh(){
+ if(index<6||document.hidden)return
+ const n=++seq
+ try{
+ const d=await api('live');if(n!==seq)return;calls=d.calls
+ txt('Tick','به‌روز در '+dt(Date.now()/1000))
+ txt('Privacy',d.until>Date.now()/1000?'ثبت تا '+dt(d.until):'ثبت متن خاموش')
+ let sel=q('Choose'),prev=sel.value
+ if(index===7){sel.replaceChildren(...calls.map(c=>new Option(dt(c.start)+' • '+c.id.slice(-6),c.id)));if(calls.some(c=>c.id===prev))sel.value=prev;sel.onchange()}
+ if(index===6)render(calls[0],'Live')
+ if(index===8)table('Money',['شروع تماس','سرویس','توکن','ثانیه صوت','نویسه','دلار تقریبی'],calls.flatMap(amounts))
+ }catch(e){msg(e.message);clearText()}
+}
+function clearText(){calls=[];txt('Live','');txt('Report','')}
+q('Choose').onchange=()=>render(calls.find(c=>c.id===q('Choose').value),'Report')
+for(let mode of ['on','off'])q(mode==='on'?'On':'Off').onclick=async()=>{
+ if(mode==='on'&&!confirm('رضایت ثبت متن تماس آزمایشی را دارید؟'))return
+ try{await api('privacy/'+mode,{});clearText();refresh()}catch(e){msg(e.message)}
+}
+;['دانش','قیمت‌ها','شخصیت','فرهنگ لغات','سکوت','جملات انتظار','پایش زنده','گزارش مکالمه','هزینه'].forEach((v,i)=>{
+ let b=el('button',v);root.querySelector('nav').append(b)
+ b.onclick=()=>{index=i;seq++;clearText();root.querySelectorAll('article').forEach((a,j)=>a.hidden=i!==j);root.querySelectorAll('nav button').forEach((a,j)=>a.setAttribute('aria-pressed',i===j));refresh()}
+})
+root.querySelector('nav button').click()
+document.addEventListener('visibilitychange',()=>{if(document.hidden){seq++;clearText()}else refresh()})
+load().catch(e=>{if(root.hidden===false)msg(e.message)})
+setInterval(refresh,3000)
+})()
+</script>

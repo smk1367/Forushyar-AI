@@ -1,0 +1,97 @@
+<style>
+#ep{--teal:#08675e;--navy:#142e44;padding:0;margin:0 0 24px;overflow:hidden;background:white;border:1px solid #d5dfe6;border-radius:18px;box-shadow:0 7px 28px #193b520a;font:14px/1.9 Tahoma,Arial;color:#173348}
+#ep [hidden]{display:none!important}#ep .top{padding:22px 24px;background:linear-gradient(115deg,#144956,#112a40);color:white}#ep h2{color:inherit;margin:2px 0 5px;font-size:21px}#ep .row{display:flex;flex-wrap:wrap;align-items:center;gap:9px}#ep .split{justify-content:space-between}#ep .inside{padding:20px 24px}#ep small{font-size:12px;color:#526b80}#ep .top small{color:#c0eae1}#ep .tag{border-radius:8px;background:#ebf5f5;color:#10574e;padding:4px 10px;font-size:12px}#ep .top .tag{background:#ffffff16;color:#fff;border:1px solid #ffffff38}#ep .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}#ep .stage{padding:16px;border:1px solid #d4dee4;border-radius:12px;background:#fafcfd;min-width:0}#ep .stage b{font-size:15px}#ep .num{font:600 13px Arial;padding:6px 8px;margin-left:8px;background:#d8efea;color:#14584e;border-radius:7px}#ep select,#ep textarea,#ep input[type=file]{display:block;width:100%;padding:9px;border:1px solid #bacbd5;border-radius:8px;background:white;margin:9px 0;font:inherit;color:#173348}#ep select{direction:ltr;font:600 14px Arial;min-height:44px}#ep select:focus,#ep textarea:focus{outline:2px solid #208a80}#ep button{font:inherit;padding:7px 13px}#ep button:hover{border-color:#0b8074}#ep button:disabled{opacity:.5;cursor:default}#ep .go,#ep button[aria-pressed=true]{background:#08675e;color:white;border-color:#08675e}#ep .cost{padding:10px 13px;background:#eaf7f0;border-radius:9px;color:#10583c}#ep .pay{background:#fff4db;color:#824710}#ep .bar{padding:15px 0 0}#ep details{border-top:1px solid #dce4ea;padding:12px 0}#ep summary{cursor:pointer;font-weight:bold}#ep .out{background:#eef5f8;padding:12px;margin-top:9px;border-radius:9px;overflow-wrap:anywhere}#ep audio{max-width:100%;display:block}#ep .past{padding:9px 0;border-bottom:1px dashed #d7e0e8}#ep input{accent-color:#08675e}#ep .foot{font-size:12px;color:#506b80}#ep .mut{color:#567287;font-size:13px}#ep .msg{font-weight:bold;color:#095d59}#ep .bad{color:#a72f15}
+@media(max-width:850px){#ep .grid{grid-template-columns:1fr}#ep .inside,#ep .top{padding:14px}#ep .stage{padding:12px}}
+</style>
+<section id="ep" hidden>
+<div class="top row split"><div><small>فروش‌یار لوتوس　 /　 داخلی ۳۰۰</small><h2>تنظیمات مکالمه تلفنی</h2><div id="epSaved"></div></div><div class="row"><span id="epRev" class="tag"></span><span class="tag">اعمال از تماس بعدی</span></div></div>
+<div class="inside">
+<div class="row split"><div class="row" id="epModes"><b>انتخاب سریع</b><button data-p="000">بدون مصرف OpenAI</button><button data-p="100">فقط تشخیص با OpenAI</button><button data-p="110">تشخیص و پاسخ با OpenAI</button><button data-p="111">همه با OpenAI</button></div><button id="epReload">بازخوانی</button></div>
+<div class="grid">
+<div class="stage"><label for="epstt"><span class="num">01</span><b>گفتار فارسی به متن</b></label><select id="epstt"><option value="groq">Groq · Whisper Large V3</option><option value="openai">OpenAI · GPT Transcribe</option></select><small>تشخیص کلمات، وزن و تعداد برگ</small></div>
+<div class="stage"><label for="epchat"><span class="num">02</span><b>موتور مکالمه</b></label><select id="epchat"><option value="groq">Groq · GPT-OSS 20B</option><option value="openai">OpenAI · GPT-5.4 nano</option></select><small>پاسخ به سؤال‌های خارج از مسیر محلی</small></div>
+<div class="stage"><label for="eptts"><span class="num">03</span><b>متن به گفتار</b></label><select id="eptts"><option value="edge">Microsoft Edge · Dilara</option><option value="openai">OpenAI · GPT-4o mini TTS</option></select><div id="epExtra" hidden><label>صدا<select id="epvoice"><option value="coral">Coral</option><option value="nova">Nova</option><option value="shimmer">Shimmer</option><option value="alloy">Alloy</option></select></label><label>سرعت <input id="epSpeed" type="range" min="85" max="120" step="5" value="100"> <output id="epRate"></output></label></div><small id="epEdge">صدای فعلی فروش‌یار با تنظیمات سرور</small></div>
+</div>
+<div class="row split"><div class="row"><span class="tag">قیمت و تعداد • محلی</span><span class="tag">تشخیص سکوت • محلی</span><span class="tag">تلفن • گرنداستریم</span></div><small id="epKeys"></small></div>
+<p class="cost" id="epCost"></p>
+<div id="epPaid" hidden><label><input id="epAccept" type="checkbox"> ارسال داده‌های مراحل انتخاب‌شده به OpenAI و مصرف اعتبار را تأیید می‌کنم.</label><br><label><input id="epFallback" type="checkbox"> در خطای OpenAI، دادهٔ همان مرحله به سرویس قبلی ارسال شود (Groq یا Edge).</label></div>
+<div class="row split bar"><div class="row"><button class="go" id="epSave">ذخیره برای تماس بعدی</button><button id="epReset">لغو تغییرات</button></div><span class="msg" role="status" id="epMsg"></span></div>
+<p id="epLink" class="foot"></p><p class="foot">ذخیره، داخلی را روشن نمی‌کند. تنظیمات فقط در نسخهٔ تلفنی متصل به این پنل خوانده می‌شود. تماس جاری بدون تغییر ادامه می‌یابد.</p>
+<details open><summary>آزمایش مستقل از تماس و ذخیرهٔ تنظیمات</summary>
+<div class="row" id="epTests"><button data-t="stt">تشخیص گفتار</button><button data-t="chat">پاسخ متنی</button><button data-t="tts">شنیدن صدا</button></div>
+<div id="epFileBox"><label>صدای آزمایشی بدون اطلاعات مشتری، حداکثر ۳ مگابایت<input type="file" id="epFile" accept=".wav,.mp3,.m4a,.ogg,.flac,.webm"></label></div>
+<label id="epTextBox" hidden>متن آزمایشی<textarea id="epText" maxlength="350" rows="2">یک کیلو و صد، هزار برگ می‌خوام، قیمت چنده؟</textarea></label>
+<div class="mut" id="epHint"></div><div class="row bar"><button class="go" id="epRun">تست انتخاب فعلی</button><button id="epCompare">مقایسهٔ دو سرویس</button><small>مقایسه نمونه را به هر دو سرویس می‌فرستد و هزینهٔ OpenAI دارد.</small></div>
+<div id="epResults" aria-live="polite"></div></details>
+<details><summary>تاریخچه و بازگردانی تنظیمات</summary><div id="epHistory"></div></details>
+</div></section>
+<script>
+(()=>{
+const q=id=>document.getElementById('ep'+id),url='/api/v1/phone-engines',stages=['stt','chat','tts'],defaults=['groq','groq','edge'],fa=x=>x.toLocaleString('fa-IR'),names={groq:'Groq',edge:'Edge',openai:'OpenAI'}
+let data,stage='stt',busy=false
+const msg=(s,err=false)=>{q('Msg').textContent=s;q('Msg').classList.toggle('bad',err)}
+const describe=p=>['شنیدن','پاسخ','صدا'].map((v,i)=>v+' با '+names[p[stages[i]]]).join('  ·  ')
+const profile=()=>({stt:q('stt').value,chat:q('chat').value,tts:q('tts').value,speed:+q('Speed').value/100,voice:q('voice').value,fallback:q('Fallback').checked})
+const bits=p=>stages.map(k=>+(p[k]==='openai')).join('')
+function render(reset=true){
+ const p=profile(),b=bits(p),paid=b.includes('1')
+ if(reset){q('Accept').checked=false;msg('')}
+ for(const btn of q('Modes').querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.p===b))
+ q('Extra').hidden=p.tts!=='openai';q('Edge').hidden=!q('Extra').hidden;q('Rate').textContent=fa(p.speed)+'×'
+ q('Paid').hidden=!paid;q('Cost').classList.toggle('pay',paid)
+ q('Cost').textContent=paid?('مصرف اعتبار OpenAI برای '+['صدای تماس‌گیرنده','متن گفتگو','متن پاسخ'].filter((x,i)=>b[i]==='1').join('، ')+(data.openai?'':' • کلید روی سرور تنظیم نشده است')):'بدون مصرف اعتبار OpenAI • سهمیه و هزینهٔ Groq و سرویس صدا تابع حساب شماست.'
+ const changed=Object.keys(p).some(k=>data.profile[k]!==p[k])
+ q('Save').disabled=busy||!changed||(paid&&(!q('Accept').checked||!data.openai))
+ q('Run').disabled=busy||(p[stage]==='openai'&&!data.openai);q('Compare').disabled=busy||!data.openai
+ q('Reset').disabled=busy;q('Reload').disabled=busy
+ q('Hint').textContent={stt:'یک فایل مشترک انتخاب کنید و وزن و تعداد را در متن خروجی بسنجید.',chat:'آزمایش مدل با متن نمونه، بدون دسترسی به قیمت یا حافظهٔ تماس.',tts:'نمونهٔ صدای تولیدشده با هوش مصنوعی. مسیر قبلی از سرویس گفتار سرور استفاده می‌کند.'}[stage]
+}
+function fill(p){stages.concat('voice').forEach(k=>q(k).value=p[k]);q('Speed').value=Math.round(p.speed*100);q('Fallback').checked=p.fallback;render()}
+function show(d){
+ data=d;q('').hidden=false;q('Link').textContent=d.adapter?'اتصال تلفنی آمادهٔ آزمایش است. وضعیت روشن یا خاموش بودن داخلی را از مرکز تلفن بررسی کنید.':'فقط آزمایش مستقل پنل در دسترس است. اتصال تلفنی تأیید نشده است.';q('Saved').textContent='ذخیره‌شده  •  '+describe(d.profile);q('Rev').textContent='نسخه '+fa(d.rev)
+ q('Keys').textContent=['openai','groq'].map(k=>names[k]+(d[k]?' • کلید ثبت شده':' • بدون کلید')).join('   /   ')
+ q('History').textContent=d.history.length?'':'هنوز تغییری ثبت نشده است.'
+ for(const h of d.history){
+ const row=document.createElement('div'),btn=document.createElement('button');row.className='row past'
+ row.append('نسخه '+fa(h.rev)+'  |  '+new Date(h.time*1000).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})+'  •  '+describe(h.profile)+(h.profile.tts==='openai'?' • '+h.profile.voice+' '+fa(h.profile.speed)+'×':''))
+ btn.textContent='انتخاب این نسخه';btn.onclick=()=>{fill(h.profile);msg('برای بازگردانی، ذخیره را بزنید.');q('').scrollIntoView()};row.append(btn);q('History').append(row)
+ }
+ fill(d.profile)
+}
+async function send(path='',body,headers={}){
+ const opt={cache:'no-store',credentials:'same-origin'}
+ if(body!==undefined){const token=document.cookie.split('; ').find(x=>x.startsWith('forushyar_csrf='))?.split('=')[1]||''
+ Object.assign(opt,{method:'POST',headers:{'X-CSRF-Token':decodeURIComponent(token),...headers},body})}
+ const r=await fetch(url+path,opt)
+ if(r.status===403&&!body)return null
+ const obj=await r.json().catch(()=>null)
+ if(!r.ok||!obj)throw Error(typeof obj?.detail==='string'?obj.detail:'خطای ارتباط با سرور '+r.status)
+ return obj
+}
+async function load(){try{const d=await send();if(d)show(d)}catch(e){if(data)msg(e.message,true);else console.warn('Phone settings unavailable')}}
+q('Reload').onclick=load;q('Reset').onclick=()=>fill(data.profile)
+for(const b of q('Modes').querySelectorAll('button'))b.onclick=()=>{stages.forEach((k,i)=>q(k).value=b.dataset.p[i]==='1'?'openai':defaults[i]);q('Fallback').checked=false;render()}
+for(const id of [...stages,'voice','Speed','Fallback'])q(id).oninput=()=>render()
+q('Accept').onchange=()=>render(false)
+q('Save').onclick=async()=>{busy=true;render(false);try{const p=profile();if(bits(p)==='000')p.fallback=false
+ show(await send('',JSON.stringify({rev:data.rev,profile:p,accept:q('Accept').checked}),{'Content-Type':'application/json'}));msg('ذخیره شد. از تماس بعدی اعمال می‌شود.')}catch(e){msg(e.message,true)}finally{busy=false;render(false)}}
+for(const b of q('Tests').querySelectorAll('button'))b.onclick=()=>{stage=b.dataset.t;for(const x of q('Tests').children)x.setAttribute('aria-pressed',String(b===x));q('FileBox').hidden=stage!=='stt';q('TextBox').hidden=stage==='stt';q('Results').replaceChildren();if(data)render(false)}
+q('Tests').firstElementChild.click()
+async function run(compare){
+ const k=stage,p=profile(),file=q('File').files[0],payload=k==='stt'?file:q('Text').value.trim(),out=q('Results')
+ if(!payload||payload.size>3145728){out.textContent='نمونه معتبر وارد کنید.';return}
+ const list=compare?[defaults[stages.indexOf(k)],'openai']:[p[k]]
+ if(list.includes('openai')&&!confirm('این تست نمونه را به '+list.map(x=>names[x]).join(' و ')+' ارسال می‌کند و از اعتبار OpenAI مصرف می‌شود. ادامه می‌دهید؟'))return
+ busy=true;render(false);out.replaceChildren();for(const b of q('Tests').children)b.disabled=true
+ await Promise.all(list.map(async provider=>{
+ const line=document.createElement('div');line.className='out';out.append(line);line.textContent=names[provider]+' • در حال پردازش…'
+ try{const r=await send('/test/'+k,payload,{'X-Profile':JSON.stringify({...p,[k]:provider}),'X-Ext':file?.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'','X-Billing':'yes'})
+ line.textContent=names[provider]+'  •  '+fa(r.ms)+' میلی‌ثانیه   '+(r.text||'')
+ if(r.audio){let a=document.createElement('audio');a.controls=true;a.src='data:audio/wav;base64,'+r.audio;line.append(a)}
+ }catch(e){line.textContent=names[provider]+' • '+e.message}
+ }))
+ busy=false;for(const b of q('Tests').children)b.disabled=false;render(false)
+}
+q('Run').onclick=()=>run(false);q('Compare').onclick=()=>run(true);load()
+})()
+</script>
