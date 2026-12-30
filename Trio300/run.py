@@ -50,7 +50,14 @@ def idle():
     return re.search(r'(?m)^\s*0 active channels\b',pbx('core show channels count'))
 
 
+from contextlib import ExitStack
+from price_link import worker
+
 def run():
+    with ExitStack() as stack:
+        execute(stack)
+
+def execute(stack):
     check(os.geteuid()!=0,'Run as smk, after sudo -v')
     check(Path('compose.cloud.yml').exists() and Path('cloud-phone/gateway.py').exists(),'Run in Forushyar-AI-7000')
     lock=open(HERE/'.lock','w')
@@ -64,6 +71,7 @@ def run():
     running=docker('ps','--format','{{.Names}} {{.Label "com.docker.compose.service"}}')
     for line in running.splitlines():
         bits=line.split()
+        if bits[0]=='lotus-single300' or bits[0].startswith('lotus-haaniye-'):check(False,'Other 300 test active')
         if bits[0]!=SIP and (bits[0]==VOICE or bits[-1] in ('sip','voice') or 'asterisk' in bits[0].lower()):
             check(False,'Conflicting service '+bits[0]+'. Check current calls before stopping it.')
     check(sp.run(['systemctl','is-active','--quiet','forushyar-realtime-managed.service']).returncode!=0,'Managed voice active')
@@ -90,6 +98,17 @@ def run():
          '--network',PROJECT+'_default','-p','127.0.0.1:9073:9073','--read-only','--tmpfs','/tmp:rw,noexec,nosuid,size=1m','--cap-drop','ALL',
          '--security-opt','no-new-privileges','-v',state+':/lotus-profile:ro','-v',str(HERE)+':/live:ro','-w','/live',
          '--entrypoint','python',api['Image'],'-Bu','/live/bridge.py']
+    saved_mode=docker('exec',API,'python','-c',"import json;print(json.load(open('/lotus-profile/trio300.json'))['mode'])")
+    if key:
+        try:
+            link=stack.enter_context(worker(key,pbx,docker,label))
+        except (SystemExit,Exception) as error:
+            if saved_mode=='haaniye':raise
+            print('Haaniye unavailable this run:',type(error).__name__)
+        else:
+            cmd[cmd.index('--entrypoint'):cmd.index('--entrypoint')]=['-v',link+':/price:ro']
+    else:
+        check(saved_mode!='haaniye','Missing OpenAI key')
     started=False
     proc=sp.Popen(cmd,stdin=sp.PIPE,text=True)
     try:

@@ -153,6 +153,10 @@ async def run():
     async def dispatch(reader,writer):
         mode=mode_now()
         print("CALL 300",mode)
+        if mode=="haaniye":
+            if not settings["key"]:raise RuntimeError("Missing OpenAI key")
+            from price_link import relay
+            return await relay(reader,writer)
         if mode in ("hybrid","gpt") and not settings["key"]:
             raise RuntimeError("OpenAI key missing")
         if mode in ("hybrid","groq") and not settings["groq"]:
@@ -198,7 +202,7 @@ async def run():
 
 def mode_now(filename="/lotus-profile/trio300.json"):
     mode=json.loads(Path(filename).read_text())["mode"]
-    if mode not in ("gpt","groq","hybrid"):
+    if mode not in ("haaniye","gpt","groq","hybrid"):
         raise ValueError("Invalid mode")
     return mode
 
