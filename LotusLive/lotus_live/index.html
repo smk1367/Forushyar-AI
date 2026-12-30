@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فروش‌یار | مکالمه زنده</title>
+<style>
+*{box-sizing:border-box}body{background:#edf4f3;color:#12383b;font:16px/1.9 Tahoma,sans-serif;margin:5vh auto;padding:16px;max-width:680px}main,section{background:white;border-radius:22px;padding:24px;margin-bottom:16px}h1{font-size:24px}button,input{padding:12px;border-radius:10px;font:inherit;border:1px solid #aac4c3;max-width:100%;margin:4px}button{background:#006b62;color:white;cursor:pointer}button:disabled{opacity:.4;cursor:default}#end{background:#a62e39}audio{display:block;width:100%;margin:15px 0}output{color:#006b62}article{white-space:pre-line}small{color:#446264}
+@media print{main,section>*:not(article){display:none}body{background:white}}
+</style>
+<main><small>رابیتس لوتوس / فروش‌یار</small><h1>مکالمهٔ زنده</h1>
+<p>با شروع مکالمه، صدا برای پردازش به OpenAI ارسال می‌شود. برای کاهش پژواک از هدفون استفاده کنید.</p>
+<details><summary>انتخاب مشتری برای مدیر</summary><input id="customer" dir="ltr" placeholder="Customer UUID" aria-label="شناسه مشتری"></details>
+<audio autoplay controls></audio><button id="start">شروع مکالمه</button><button id="mute" disabled>بستن میکروفون</button><button id="end" disabled>پایان</button>
+<p><output id="state" aria-live="polite">آماده</output></p></main>
+<section><strong>پیش‌فاکتور</strong><br><input id="code" placeholder="کد ۸ رقمی" inputmode="numeric" maxlength="8"><button id="find">نمایش</button>
+<article aria-live="polite"></article><button id="print" hidden>چاپ</button></section>
+<script>
+const $=s=>document.querySelector(s), audio=$('audio'), state=$('#state')
+let pc,stream,channel,abort
+function stop(message){
+  if(channel?.readyState==='open') channel.send(JSON.stringify({type:'session.close'}))
+  abort?.abort()
+  const old=pc
+  pc=channel=null
+  old?.close()
+  stream?.getTracks().forEach(t=>t.stop())
+  stream=audio.srcObject=null
+  $('#start').disabled=false
+  $('#end').disabled=$('#mute').disabled=true
+  $('#mute').textContent='بستن میکروفون'
+  state.textContent=message
+}
+$('#end').onclick=()=>stop('پایان مکالمه')
+window.onpagehide=()=>stop('پایان')
+$('#mute').onclick=()=>{
+  const t=stream.getAudioTracks()[0]
+  t.enabled=!t.enabled
+  $('#mute').textContent=t.enabled?'بستن میکروفون':'باز کردن میکروفون'
+}
+$('#start').onclick=async()=>{
+  if(!navigator.mediaDevices||!window.RTCPeerConnection){state.textContent='از HTTPS یا localhost و مرورگر به‌روز استفاده کنید';return}
+  const p=pc=new RTCPeerConnection()
+  abort=new AbortController()
+  $('#start').disabled=true
+  $('#end').disabled=false
+  state.textContent='در حال اتصال…'
+  try{
+    p.ontrack=e=>{if(pc===p){audio.srcObject=new MediaStream([e.track]);audio.play().catch(()=>state.textContent='دکمه پخش را بزنید')}}
+    p.onconnectionstatechange=()=>{if(pc===p&&['failed','closed'].includes(p.connectionState))stop('ارتباط قطع شد')}
+    const mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+    if(pc!==p){mic.getTracks().forEach(t=>t.stop());return}
+    stream=mic
+    mic.getTracks().forEach(t=>p.addTrack(t,mic))
+    const dc=channel=p.createDataChannel('oai-events')
+    dc.onclose=()=>{if(pc===p)stop('ارتباط پایان یافت')}
+    dc.onmessage=({data})=>{
+      if(pc!==p)return
+      const e=JSON.parse(data)
+      if(e.type==='session.started'){state.textContent='متصل • در حال شنیدن';$('#mute').disabled=false}
+      if(e.type==='session.closed')stop('پایان مکالمه')
+      if(e.type==='error')state.textContent='خطا در سرویس صوتی'
+    }
+    await p.setLocalDescription(await p.createOffer())
+    const until=Date.now()+10000
+    while(p.iceGatheringState!=='complete'){
+      if(pc!==p)return
+      if(Date.now()>until)throw Error('اتصال شبکه برقرار نشد')
+      await new Promise(resolve=>setTimeout(resolve,80))
+    }
+    if(pc!==p)return
+    const csrf=document.cookie.match(/(?:^|; *)forushyar_csrf=([^;]+)/)?.[1]
+    if(!csrf)throw Error('ابتدا وارد داشبورد شوید')
+    const r=await fetch('/lotus-live/connect',{method:'POST',signal:abort.signal,
+      headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},
+      body:JSON.stringify({sdp:p.localDescription.sdp,customer_id:$('#customer').value.trim()||null})})
+    if(!r.ok)throw Error('اتصال برقرار نشد • '+r.status)
+    const result=await r.json()
+    if(pc===p)await p.setRemoteDescription({type:'answer',sdp:result.sdp})
+    setTimeout(()=>{if(pc===p&&$('#mute').disabled)stop('مهلت اتصال تمام شد')},20000)
+  }catch(e){if(pc===p)stop(e.message)}
+}
+$('#print').onclick=()=>window.print()
+$('#find').onclick=async()=>{
+ const out=$('article'),code=$('#code').value.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+ $('#print').hidden=true
+ out.textContent=''
+ if(!/^[0-9]{8}$/.test(code)){out.textContent='کد ۸ رقمی وارد کنید';return}
+ try{
+ const r=await fetch('/lotus-live/draft/'+code,{cache:'no-store'})
+ if(!r.ok)throw Error()
+ const d=await r.json(),num=x=>{const [w,f='']=String(x).split('.'),n=f.replace(/0+$/,'');return BigInt(w).toLocaleString('fa-IR')+(n?'٫'+n.replace(/[0-9]/g,k=>'۰۱۲۳۴۵۶۷۸۹'[k]):'')}
+ out.textContent=['رابیتس لوتوس • پیش‌فاکتور اولیه '+d.code,d.customer?.name||'مشتری آزاد',d.name,
+ num(d.quantity)+' '+d.unit,'قیمت واحد '+num(d.unit_toman)+' تومان','جمع کالا '+num(d.total_toman)+' تومان',
+ 'بدون هزینه‌های جانبی • نیازمند تأیید فروش • بدون رزرو موجودی'].join('\n')
+ $('#print').hidden=false
+ }catch{out.textContent='پیش‌نویس در دسترس نیست'}
+}
+</script></html>
